@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TikTok Vision Attack Lab</title>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #6c5ce7;
+    --accent-hover: #7f70f0;
+    --success: #00b894;
+    --danger: #e17055;
+    --warn: #fdcb6e;
+    --text: #e0e0e0;
+    --text-dim: #888;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 20px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.8em;
+    margin-bottom: 6px;
+    background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    font-size: 0.95em;
+  }
+
+  /* ── Device badge ── */
+  .device-badge {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  .device-badge span {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 0.78em;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .device-badge .gpu { background: rgba(0,184,148,0.15); color: var(--success); border: 1px solid rgba(0,184,148,0.3); }
+  .device-badge .cpu { background: rgba(253,203,110,0.15); color: var(--warn); border: 1px solid rgba(253,203,110,0.3); }
+
+  /* ── Tab switcher ── */
+  .tab-switcher {
+    display: flex;
+    gap: 0;
+    margin-bottom: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 14px;
+    font-size: 1em;
+    font-weight: 600;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    text-align: center;
+  }
+
+  .tab-btn:hover { background: rgba(108, 92, 231, 0.08); }
+
+  .tab-btn.active {
+    background: rgba(108, 92, 231, 0.15);
+    color: var(--accent);
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── Target class selection ── */
+  .section-title {
+    font-size: 1em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .preset-btn {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+    color: var(--text);
+    font-size: 0.85em;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--accent);
+    background: #1e1e2e;
+    transform: translateY(-1px);
+  }
+
+  .preset-btn.selected {
+    border-color: var(--accent);
+    background: rgba(108, 92, 231, 0.15);
+    box-shadow: 0 0 12px rgba(108, 92, 231, 0.3);
+  }
+
+  .preset-btn .preset-icon { font-size: 1.8em; display: block; margin-bottom: 4px; }
+  .preset-btn .preset-name { font-weight: 600; font-size: 0.85em; }
+
+  /* ── Upload area ── */
+  .upload-card {
+    background: var(--surface);
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 32px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .upload-card:hover, .upload-card.dragover {
+    border-color: var(--accent);
+    background: #1e1e2e;
+  }
+
+  .upload-card.dragover {
+    background: rgba(108, 92, 231, 0.1);
+    box-shadow: inset 0 0 30px rgba(108, 92, 231, 0.15);
+  }
+
+  .upload-card.has-image {
+    border-style: solid;
+    border-color: var(--accent);
+    padding: 0;
+  }
+
+  .upload-card input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .upload-card .icon { font-size: 2.5em; margin-bottom: 8px; }
+  .upload-card .label { font-weight: 600; margin-bottom: 4px; }
+  .upload-card .hint { color: var(--text-dim); font-size: 0.85em; }
+
+  .upload-card .preview {
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    background: #111;
+    border-radius: var(--radius);
+  }
+
+  .upload-card .preview-label {
+    padding: 10px;
+    font-size: 0.85em;
+    color: var(--text-dim);
+  }
+
+  /* ── Settings ── */
+  .settings {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .settings h3 {
+    margin-bottom: 16px;
+    font-size: 1em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 0.85em;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .field select, .field input {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95em;
+    outline: none;
+  }
+
+  .field select:focus, .field input:focus { border-color: var(--accent); }
+
+  .method-hint {
+    font-size: 0.8em;
+    color: var(--text-dim);
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: rgba(108, 92, 231, 0.08);
+    border-radius: 8px;
+    grid-column: 1 / -1;
+  }
+
+  /* ── Video mode selector ── */
+  .video-mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .video-mode-btn {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .video-mode-btn:hover { border-color: var(--accent); background: #1e1e2e; }
+
+  .video-mode-btn.selected {
+    border-color: var(--accent);
+    background: rgba(108, 92, 231, 0.15);
+  }
+
+  .video-mode-btn .mode-title { font-weight: 600; font-size: 1em; margin-bottom: 4px; }
+  .video-mode-btn .mode-desc { font-size: 0.8em; color: var(--text-dim); line-height: 1.4; }
+
+  /* ── Button ── */
+  .btn-run {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    font-size: 1.1em;
+    font-weight: 600;
+    border: none;
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+    color: #fff;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-bottom: 24px;
+  }
+
+  .btn-run:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+  .btn-run:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Progress ── */
+  .progress {
+    display: none;
+    text-align: center;
+    margin-bottom: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+
+  .progress.active { display: block; }
+
+  .progress-bar-wrap {
+    width: 100%;
+    height: 12px;
+    background: var(--bg);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 16px 0 12px;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #6c5ce7, #a29bfe);
+    border-radius: 6px;
+    transition: width 0.3s ease;
+    width: 0%;
+  }
+
+  .progress-percent {
+    font-size: 1.5em;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+
+  .progress-text { color: var(--text-dim); font-size: 0.9em; }
+  .progress-phase { color: var(--text-dim); font-size: 0.8em; margin-top: 6px; }
+
+  .progress-eta {
+    color: var(--text-dim);
+    font-size: 0.8em;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btn-cancel {
+    margin-top: 16px;
+    padding: 8px 24px;
+    background: transparent;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85em;
+    font-weight: 600;
+    transition: background 0.2s;
+  }
+
+  .btn-cancel:hover { background: rgba(225, 112, 85, 0.15); }
+
+  /* ── Results ── */
+  .results { display: none; }
+  .results.active { display: block; }
+
+  .result-status {
+    text-align: center;
+    padding: 16px;
+    border-radius: var(--radius);
+    margin-bottom: 24px;
+    font-weight: 600;
+    font-size: 1.05em;
+  }
+
+  .result-status.success { background: rgba(0, 184, 148, 0.15); border: 1px solid var(--success); color: var(--success); }
+  .result-status.partial { background: rgba(253, 203, 110, 0.15); border: 1px solid var(--warn); color: var(--warn); }
+  .result-status.fail { background: rgba(225, 112, 85, 0.15); border: 1px solid var(--danger); color: var(--danger); }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    text-align: center;
+  }
+
+  .result-card img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    background: #111;
+  }
+
+  .result-card .info { padding: 12px; }
+  .result-card .info .card-title { font-size: 0.8em; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .result-card .info .card-label { font-weight: 600; font-size: 1em; }
+  .result-card .info .card-conf { color: var(--accent); font-size: 0.9em; margin-top: 2px; }
+
+  /* ── Model verification table ── */
+  .model-verify {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .model-verify h3 { font-size: 0.9em; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+
+  .model-row {
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+
+  .model-row:last-child { border-bottom: none; }
+
+  .model-status {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85em; flex-shrink: 0;
+  }
+
+  .model-status.fooled { background: rgba(0, 184, 148, 0.2); color: var(--success); }
+  .model-status.not-fooled { background: rgba(225, 112, 85, 0.2); color: var(--danger); }
+
+  .model-name { font-weight: 600; min-width: 120px; }
+  .model-prediction { flex: 1; color: var(--text-dim); font-size: 0.9em; }
+  .model-conf-val { font-size: 0.9em; color: var(--accent); min-width: 50px; text-align: right; }
+
+  /* ── Download button ── */
+  .btn-download {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    font-size: 1em;
+    font-weight: 600;
+    border: 2px solid var(--success);
+    border-radius: var(--radius);
+    background: rgba(0, 184, 148, 0.1);
+    color: var(--success);
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    margin-bottom: 24px;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .btn-download:hover { background: rgba(0, 184, 148, 0.2); transform: translateY(-1px); }
+
+  /* ── Top-5 ── */
+  .top5 {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .top5 h3 { font-size: 0.9em; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+
+  .top5-row { display: flex; align-items: center; margin-bottom: 8px; gap: 12px; }
+  .top5-label { flex: 1; font-size: 0.9em; }
+
+  .top5-bar-wrap { flex: 2; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+
+  .top5-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #6c5ce7, #a29bfe);
+    border-radius: 4px;
+    transition: width 0.5s ease;
+  }
+
+  .top5-conf { width: 50px; text-align: right; font-size: 0.85em; color: var(--text-dim); }
+
+  /* ── Stats ── */
+  .stats {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 16px;
+    text-align: center;
+  }
+
+  .stat-value { font-size: 1.3em; font-weight: 600; color: var(--accent); }
+  .stat-label { font-size: 0.8em; color: var(--text-dim); margin-top: 4px; }
+
+  /* ── Warning ── */
+  .warning-box {
+    background: rgba(253, 203, 110, 0.08);
+    border: 1px solid rgba(253, 203, 110, 0.3);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    margin-bottom: 24px;
+    font-size: 0.85em;
+    color: var(--warn);
+    line-height: 1.5;
+  }
+
+  /* ── Toast notifications ── */
+  .toast-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toast {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-size: 0.9em;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    animation: slideIn 0.3s ease;
+    max-width: 360px;
+  }
+
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+  .toast.success { border-color: var(--success); color: var(--success); }
+  .toast.info { border-color: var(--accent); color: var(--accent); }
+
+  @keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    .preset-grid { grid-template-columns: repeat(2, 1fr); }
+    .result-grid, .settings-grid { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .video-mode-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="toast-container" id="toast-container"></div>
+
+<div class="container">
+  <h1>TikTok Vision Attack Lab</h1>
+  <p class="subtitle">
+    Ансамбль из 5 моделей, подобранных под стек TikTok: ResNet-50, EfficientNet (модерация),
+    Swin-T (Video Swin), ViT-B/16 (BEiT3), ConvNeXt (доп. backbone).
+  </p>
+
+  <div class="device-badge" id="device-badge"></div>
+
+  <!-- Tab switcher -->
+  <div class="tab-switcher">
+    <button class="tab-btn active" data-tab="image">Изображение</button>
+    <button class="tab-btn" data-tab="video">Видео</button>
+  </div>
+
+  <!-- Target class presets -->
+  <div class="section-title">1. Выберите целевой класс (во что превратить)</div>
+  <div class="preset-grid" id="preset-grid">
+    {% for p in presets %}
+    <div class="preset-btn" data-idx="{{ p.idx }}">
+      <span class="preset-icon">{{ p.icon }}</span>
+      <span class="preset-name">{{ p.name }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- IMAGE TAB -->
+  <div class="tab-content active" id="tab-image">
+    <div class="section-title">2. Загрузите исходное изображение</div>
+    <div class="upload-card" id="source-card">
+      <input type="file" id="source-input" accept="image/*">
+      <div class="placeholder" id="source-placeholder">
+        <div class="icon">&#128444;&#65039;</div>
+        <div class="label">Исходное изображение</div>
+        <div class="hint">Перетащите файл сюда или нажмите для выбора</div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="settings">
+      <h3>Настройки атаки</h3>
+      <div class="settings-grid">
+        <div class="field">
+          <label>Метод</label>
+          <select id="method">
+            <option value="ensemble" selected>TikTok Ensemble (5 моделей, MI-DI-TI)</option>
+            <option value="pgd">PGD (только ResNet-50)</option>
+            <option value="fgsm">FGSM (быстрый, слабый)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Epsilon (сила шума)</label>
+          <select id="epsilon">
+            <option value="0.03">0.03 — тонкий</option>
+            <option value="0.06" selected>0.06 — баланс</option>
+            <option value="0.10">0.10 — сильный</option>
+            <option value="0.16">0.16 — агрессивный</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Шаги итераций</label>
+          <input type="number" id="steps" value="120" min="10" max="500">
+        </div>
+        <div class="field" style="display:flex;align-items:center;gap:10px;padding-top:20px;">
+          <label style="margin:0;white-space:nowrap;cursor:pointer;" for="robust-img">
+            <input type="checkbox" id="robust-img" style="width:auto;margin-right:6px;">
+            Устойчивость к сжатию
+          </label>
+          <span style="font-size:0.75em;color:var(--text-dim);">JPEG-симуляция в цикле атаки. Медленнее, но шум выживает после пережатия (TikTok, Instagram).</span>
+        </div>
+        <div class="field" id="celebrity-img-wrap" style="display:none;align-items:center;gap:10px;padding-top:20px;">
+          <label style="margin:0;white-space:nowrap;cursor:pointer;" for="celebrity-img">
+            <input type="checkbox" id="celebrity-img" style="width:auto;margin-right:6px;">
+            Режим знаменитости
+          </label>
+          <span style="font-size:0.75em;color:var(--text-dim);">Атакует face recognition: лицо станет неузнаваемым для модерации. Сильнее шум на лице.</span>
+        </div>
+        <div class="field" id="ocr-img-wrap" style="display:none;align-items:center;gap:10px;padding-top:20px;">
+          <label style="margin:0;white-space:nowrap;cursor:pointer;" for="ocr-img">
+            <input type="checkbox" id="ocr-img" style="width:auto;margin-right:6px;">
+            Защита текста/OCR
+          </label>
+          <span style="font-size:0.75em;color:var(--text-dim);">Скрывает текст (балансы, выплаты, цифры) от распознавания. 3x шум на текстовых областях.</span>
+        </div>
+        <div class="method-hint" id="method-hint">
+          TikTok Ensemble: атака по 5 моделям одновременно (ResNet-50 + EfficientNet-V2 +
+          Swin-T + ViT-B/16 + ConvNeXt). Покрывает CNN и Transformer архитектуры.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIDEO TAB -->
+  <div class="tab-content" id="tab-video">
+    <div class="section-title">2. Загрузите видео</div>
+    <div class="upload-card" id="video-card">
+      <input type="file" id="video-input" accept="video/*">
+      <div class="placeholder" id="video-placeholder">
+        <div class="icon">&#127909;</div>
+        <div class="label">Видеофайл (MP4)</div>
+        <div class="hint">Перетащите файл сюда или нажмите для выбора. До 30 сек.</div>
+      </div>
+    </div>
+
+    <!-- Video mode -->
+    <div class="settings">
+      <h3>Режим обработки видео</h3>
+      <div class="video-mode-grid">
+        <div class="video-mode-btn selected" data-mode="fast">
+          <div class="mode-title">Быстрый</div>
+          <div class="mode-desc">Один кадр атакуется, шум на все. Быстро, но менее точно.</div>
+        </div>
+        <div class="video-mode-btn" data-mode="quality">
+          <div class="mode-title">Качественный (warm-start)</div>
+          <div class="mode-desc">Ключевые кадры атакуются, шум интерполируется между ними.</div>
+        </div>
+      </div>
+      <div class="settings-grid" style="grid-template-columns: 1fr 1fr;">
+        <div class="field">
+          <label>Epsilon (сила шума)</label>
+          <select id="video-epsilon">
+            <option value="0.03">0.03 — тонкий</option>
+            <option value="0.06">0.06 — баланс</option>
+            <option value="0.10" selected>0.10 — сильный (рекомендуется)</option>
+            <option value="0.16">0.16 — агрессивный</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Шаги итераций</label>
+          <input type="number" id="video-steps" value="200" min="10" max="500">
+        </div>
+      </div>
+      <div style="margin-top:16px;">
+        <label style="font-size:0.85em;display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <span style="white-space:nowrap;font-weight:600;">Мерцание (flicker)</span>
+          <input type="range" id="flicker-slider" min="0" max="0.5" step="0.05" value="0"
+                 style="flex:1;accent-color:var(--accent);">
+          <span id="flicker-value" style="min-width:32px;text-align:right;color:var(--accent);font-weight:600;">0</span>
+        </label>
+        <span style="font-size:0.75em;color:var(--text-dim);line-height:1.4;display:block;">
+          Покадровое мерцание шума. Сбивает temporal-классификаторы (Video Swin, SlowFast).
+          0 = выкл, 0.15 = лёгкое, 0.3 = умеренное, 0.5 = максимум. Визуально незаметно при &#8804; 0.3.
+        </span>
+      </div>
+      <div style="margin-top:12px;display:flex;align-items:center;gap:10px;">
+        <label style="margin:0;white-space:nowrap;cursor:pointer;font-size:0.85em;" for="robust-video">
+          <input type="checkbox" id="robust-video" checked style="width:auto;margin-right:6px;">
+          Устойчивость к сжатию (рекомендуется)
+        </label>
+        <span style="font-size:0.75em;color:var(--text-dim);">Шум выживает после пережатия TikTok/H.264. Медленнее в ~2x.</span>
+      </div>
+      <div id="celebrity-video-wrap" style="display:none;margin-top:10px;align-items:center;gap:10px;">
+        <label style="margin:0;white-space:nowrap;cursor:pointer;font-size:0.85em;" for="celebrity-video">
+          <input type="checkbox" id="celebrity-video" style="width:auto;margin-right:6px;">
+          Режим знаменитости
+        </label>
+        <span style="font-size:0.75em;color:var(--text-dim);">Атакует face recognition + classification. Лицо станет неузнаваемым для авто-модерации.</span>
+      </div>
+      <div id="ocr-video-wrap" style="display:none;margin-top:10px;align-items:center;gap:10px;">
+        <label style="margin:0;white-space:nowrap;cursor:pointer;font-size:0.85em;" for="ocr-video">
+          <input type="checkbox" id="ocr-video" style="width:auto;margin-right:6px;">
+          Защита текста/OCR
+        </label>
+        <span style="font-size:0.75em;color:var(--text-dim);">Скрывает текст (балансы, выплаты) от OCR. Включите если в видео есть финансовая информация.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Run Button -->
+  <button class="btn-run" id="run-btn" disabled>Запустить атаку</button>
+
+  <!-- Progress -->
+  <div class="progress" id="progress">
+    <div class="progress-percent" id="progress-percent">0%</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div class="progress-text" id="progress-text">Запуск атаки...</div>
+    <div class="progress-phase" id="progress-phase"></div>
+    <div class="progress-eta" id="progress-eta"></div>
+    <button class="btn-cancel" id="cancel-btn">Отменить</button>
+  </div>
+
+  <!-- Image Results -->
+  <div class="results" id="results">
+    <div class="result-status" id="result-status"></div>
+
+    <div class="result-grid">
+      <div class="result-card">
+        <img id="res-source" alt="Source">
+        <div class="info">
+          <div class="card-title">Исходное</div>
+          <div class="card-label" id="res-source-label"></div>
+          <div class="card-conf" id="res-source-conf"></div>
+        </div>
+      </div>
+      <div class="result-card">
+        <img id="res-noise" alt="Noise">
+        <div class="info">
+          <div class="card-title">Шум (x10)</div>
+          <div class="card-label">Адверсариальный шум</div>
+          <div class="card-conf" id="res-noise-info"></div>
+        </div>
+      </div>
+      <div class="result-card">
+        <img id="res-result" alt="Result">
+        <div class="info">
+          <div class="card-title">Результат</div>
+          <div class="card-label" id="res-result-label"></div>
+          <div class="card-conf" id="res-result-conf"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model verification -->
+    <div class="model-verify">
+      <h3>Проверка по всем моделям</h3>
+      <div id="model-verify-container"></div>
+    </div>
+
+    <!-- Download button -->
+    <a class="btn-download" id="download-btn" href="/download" download="adversarial_result.png">
+      Скачать результат (PNG, полное разрешение)
+    </a>
+
+    <!-- Warning -->
+    <div class="warning-box">
+      Ансамбль заточен под стек TikTok: модерационные CNN (ResNet-50, EfficientNet),
+      Video Swin Transformer, BEiT3. Не покрывается: Monolith, SlowFast, VLMo/ALBERT.
+    </div>
+
+    <!-- Top-5 -->
+    <div class="top5">
+      <h3>Top-5 предсказаний после атаки (ResNet-50)</h3>
+      <div id="top5-container"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div><div class="stat-value" id="stat-method"></div><div class="stat-label">Метод</div></div>
+      <div><div class="stat-value" id="stat-fooled"></div><div class="stat-label">Обмануто</div></div>
+      <div><div class="stat-value" id="stat-linf"></div><div class="stat-label">L&#8734; шума</div></div>
+      <div><div class="stat-value" id="stat-resolution"></div><div class="stat-label">Разрешение</div></div>
+      <div><div class="stat-value" id="stat-time"></div><div class="stat-label">Время</div></div>
+    </div>
+  </div>
+
+  <!-- Video results -->
+  <div class="results" id="video-results">
+    <div class="result-status success" id="video-result-status"></div>
+
+    <a class="btn-download" id="video-download-btn" href="/download_video" download="adversarial_video.mp4">
+      Скачать видео (MP4)
+    </a>
+
+    <div class="stats" id="video-stats">
+      <div><div class="stat-value" id="vstat-mode"></div><div class="stat-label">Режим</div></div>
+      <div><div class="stat-value" id="vstat-epsilon"></div><div class="stat-label">Epsilon</div></div>
+      <div><div class="stat-value" id="vstat-steps"></div><div class="stat-label">Шаги</div></div>
+      <div><div class="stat-value" id="vstat-flicker"></div><div class="stat-label">Мерцание</div></div>
+      <div><div class="stat-value" id="vstat-size"></div><div class="stat-label">Размер</div></div>
+      <div><div class="stat-value" id="vstat-time"></div><div class="stat-label">Время</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Toast notifications ──
+function showToast(message, type = 'info', duration = 4000) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(100%)';
+    toast.style.transition = 'all 0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, duration);
+}
+
+// ── Format time ──
+function formatTime(sec) {
+  if (sec == null || sec < 0) return '--';
+  if (sec < 60) return Math.round(sec) + ' сек';
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return m + ' мин ' + (s > 0 ? s + ' сек' : '');
+}
+
+// ── Tab switching ──
+let activeTab = 'image';
+const tabBtns = document.querySelectorAll('.tab-btn');
+tabBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeTab = btn.dataset.tab;
+    tabBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.getElementById('tab-' + activeTab).classList.add('active');
+    updateRunButton();
+  });
+});
+
+// ── Preset selection ──
+const presetBtns = document.querySelectorAll('.preset-btn');
+let selectedTarget = null;
+
+presetBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    presetBtns.forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedTarget = btn.dataset.idx;
+    updateRunButton();
+  });
+});
+
+// ── Method hint ──
+const methodSelect = document.getElementById('method');
+const methodHint = document.getElementById('method-hint');
+const hints = {
+  ensemble: 'TikTok Ensemble: атака по 5 моделям (ResNet-50 + EfficientNet-V2 + Swin-T + ViT-B/16 + ConvNeXt).',
+  pgd: 'PGD: итеративная атака только по ResNet-50. Быстрее, но хуже переносится.',
+  fgsm: 'FGSM: одношаговая атака. Очень быстрая, но слабая.'
+};
+
+methodSelect.addEventListener('change', () => {
+  methodHint.textContent = hints[methodSelect.value] || '';
+  const stepsInput = document.getElementById('steps');
+  if (methodSelect.value === 'ensemble') stepsInput.value = 120;
+  else if (methodSelect.value === 'pgd') stepsInput.value = 40;
+  else stepsInput.value = 1;
+});
+
+// ── Video mode selection ──
+let selectedVideoMode = 'fast';
+document.querySelectorAll('.video-mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.video-mode-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedVideoMode = btn.dataset.mode;
+  });
+});
+
+// ── Flicker slider ──
+const flickerSlider = document.getElementById('flicker-slider');
+const flickerValue = document.getElementById('flicker-value');
+flickerSlider.addEventListener('input', () => {
+  flickerValue.textContent = flickerSlider.value;
+});
+
+// ── Drag-and-drop + upload ──
+const sourceCard = document.getElementById('source-card');
+const runBtn = document.getElementById('run-btn');
+
+let sourceFile = null;
+let videoFile = null;
+
+function setupDragDrop(card, onFile) {
+  ['dragenter', 'dragover'].forEach(ev => {
+    card.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); card.classList.add('dragover'); });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    card.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); card.classList.remove('dragover'); });
+  });
+  card.addEventListener('drop', e => {
+    const file = e.dataTransfer.files[0];
+    if (file) onFile(file);
+  });
+}
+
+function attachSourceUpload(input) {
+  input.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) handleImageFile(file);
+  });
+}
+
+function handleImageFile(file) {
+  if (file.size > 20 * 1024 * 1024) {
+    showToast('Файл слишком большой (макс. 20 МБ)', 'error');
+    return;
+  }
+  sourceFile = file;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    sourceCard.classList.add('has-image');
+    sourceCard.innerHTML = `
+      <input type="file" accept="image/*">
+      <img class="preview" src="${ev.target.result}" alt="Preview">
+      <div class="preview-label">Нажмите чтобы заменить</div>
+    `;
+    attachSourceUpload(sourceCard.querySelector('input[type="file"]'));
+    setupDragDrop(sourceCard, handleImageFile);
+  };
+  reader.readAsDataURL(file);
+  updateRunButton();
+}
+
+attachSourceUpload(document.getElementById('source-input'));
+setupDragDrop(sourceCard, handleImageFile);
+
+// Video upload
+const videoCard = document.getElementById('video-card');
+
+function attachVideoUpload(input) {
+  input.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) handleVideoFile(file);
+  });
+}
+
+function handleVideoFile(file) {
+  if (file.size > 150 * 1024 * 1024) {
+    showToast('Видео слишком большое (макс. 150 МБ)', 'error');
+    return;
+  }
+  videoFile = file;
+  videoCard.classList.add('has-image');
+  const sizeMB = (file.size / 1024 / 1024).toFixed(1);
+  videoCard.innerHTML = `
+    <input type="file" accept="video/*">
+    <div style="padding:32px 24px;">
+      <div class="icon" style="font-size:2.5em;margin-bottom:8px;">&#127909;</div>
+      <div class="label" style="font-weight:600;margin-bottom:4px;">${file.name}</div>
+      <div class="hint" style="color:var(--text-dim);font-size:0.85em;">${sizeMB} МБ — нажмите чтобы заменить</div>
+    </div>
+  `;
+  attachVideoUpload(videoCard.querySelector('input[type="file"]'));
+  setupDragDrop(videoCard, handleVideoFile);
+  updateRunButton();
+}
+
+attachVideoUpload(document.getElementById('video-input'));
+setupDragDrop(videoCard, handleVideoFile);
+
+function updateRunButton() {
+  if (activeTab === 'image') {
+    runBtn.disabled = !(selectedTarget && sourceFile);
+  } else {
+    runBtn.disabled = !(selectedTarget && videoFile);
+  }
+}
+
+// ── Phase labels ──
+const phaseLabels = {
+  starting: 'Запуск...',
+  loading: 'Загрузка изображений...',
+  attacking: 'Атака нейросетей...',
+  upscaling: 'Масштабирование шума...',
+  classifying: 'Проверка по моделям...',
+  extracting: 'Извлечение кадров...',
+  interpolating: 'Интерполяция шума...',
+  applying: 'Наложение шума на кадры...',
+  saving: 'Сохранение видео...',
+  done: 'Готово!'
+};
+
+// ── Display image results ──
+function showResults(data) {
+  const statusEl = document.getElementById('result-status');
+  const fooled = data.models_fooled;
+  const total = data.models_total;
+
+  if (fooled === total) {
+    statusEl.className = 'result-status success';
+    statusEl.textContent = `Все ${total} моделей обмануты! "${data.target_label}" вместо "${data.source_label}"`;
+  } else if (fooled > 0) {
+    statusEl.className = 'result-status partial';
+    statusEl.textContent = `Обмануто ${fooled}/${total}. Цель: "${data.target_label}". Увеличьте epsilon/шаги.`;
+  } else {
+    statusEl.className = 'result-status fail';
+    statusEl.textContent = `0/${total} обмануто. Увеличьте epsilon и шаги.`;
+  }
+
+  document.getElementById('res-source').src = 'data:image/png;base64,' + data.source_image;
+  document.getElementById('res-noise').src  = 'data:image/png;base64,' + data.noise_image;
+  document.getElementById('res-result').src = 'data:image/png;base64,' + data.result_image;
+
+  document.getElementById('res-source-label').textContent = data.source_label;
+  document.getElementById('res-source-conf').textContent  = data.source_confidence + '%';
+  document.getElementById('res-result-label').textContent = data.result_label;
+  document.getElementById('res-result-conf').textContent  = data.result_confidence + '%';
+  document.getElementById('res-noise-info').textContent   = `L\u221E = ${data.noise_l_inf}`;
+
+  const modelContainer = document.getElementById('model-verify-container');
+  modelContainer.innerHTML = '';
+  data.model_results.forEach(m => {
+    const sc = m.fooled ? 'fooled' : 'not-fooled';
+    const si = m.fooled ? '\u2713' : '\u2717';
+    const role = m.role ? `<span style="color:var(--text-dim);font-size:0.75em;display:block">${m.role}</span>` : '';
+    modelContainer.innerHTML += `
+      <div class="model-row">
+        <div class="model-status ${sc}">${si}</div>
+        <div class="model-name">${m.name}${role}</div>
+        <div class="model-prediction">&#8594; ${m.label}</div>
+        <div class="model-conf-val">${m.confidence}%</div>
+      </div>`;
+  });
+
+  const top5 = document.getElementById('top5-container');
+  top5.innerHTML = '';
+  data.result_top5.forEach(p => {
+    top5.innerHTML += `
+      <div class="top5-row">
+        <div class="top5-label">${p.label}</div>
+        <div class="top5-bar-wrap"><div class="top5-bar" style="width: ${p.confidence}%"></div></div>
+        <div class="top5-conf">${p.confidence}%</div>
+      </div>`;
+  });
+
+  document.getElementById('stat-method').textContent = data.method;
+  document.getElementById('stat-fooled').textContent = `${data.models_fooled}/${data.models_total}`;
+  document.getElementById('stat-linf').textContent   = data.noise_l_inf;
+  document.getElementById('stat-resolution').textContent = data.output_resolution || '224x224';
+  document.getElementById('stat-time').textContent = formatTime(data.elapsed_sec);
+
+  document.getElementById('results').classList.add('active');
+
+  const devStr = data.device || 'cpu';
+  showToast(`Готово за ${formatTime(data.elapsed_sec)} на ${devStr.toUpperCase()}`, 'success');
+}
+
+// ── Display video results ──
+function showVideoResults(data) {
+  const statusEl = document.getElementById('video-result-status');
+  statusEl.className = 'result-status success';
+  statusEl.textContent = `Видео обработано! Целевой класс: "${data.target_label}"`;
+
+  const modeLabels = {fast: 'Быстрый', quality: 'Качественный'};
+  document.getElementById('vstat-mode').textContent = modeLabels[data.mode] || data.mode;
+  document.getElementById('vstat-epsilon').textContent = data.epsilon;
+  document.getElementById('vstat-steps').textContent = data.steps;
+  document.getElementById('vstat-flicker').textContent = data.flicker > 0 ? data.flicker : 'выкл';
+  document.getElementById('vstat-size').textContent = data.video_size_kb + ' КБ';
+  document.getElementById('vstat-time').textContent = formatTime(data.elapsed_sec);
+
+  document.getElementById('video-results').classList.add('active');
+  showToast(`Видео готово за ${formatTime(data.elapsed_sec)}`, 'success');
+}
+
+// ── Progress polling ──
+let currentTaskId = null;
+
+function pollProgress(taskId, isVideo) {
+  currentTaskId = taskId;
+  const progressBar = document.getElementById('progress-bar');
+  const progressPercent = document.getElementById('progress-percent');
+  const progressText = document.getElementById('progress-text');
+  const progressPhase = document.getElementById('progress-phase');
+  const progressEta = document.getElementById('progress-eta');
+
+  const poll = async () => {
+    try {
+      const resp = await fetch(`/progress/${taskId}`);
+      const data = await resp.json();
+
+      if (data.status === 'running') {
+        const pct = data.total > 0 ? Math.round((data.progress / data.total) * 100) : 0;
+        progressBar.style.width = pct + '%';
+        progressPercent.textContent = pct + '%';
+        let stepText = `Шаг ${data.progress} / ${data.total}`;
+        if (data.extra) stepText += ` (${data.extra})`;
+        progressText.textContent = stepText;
+        progressPhase.textContent = phaseLabels[data.phase] || data.phase;
+
+        // ETA
+        let etaText = '';
+        if (data.elapsed != null) etaText += `Прошло: ${formatTime(data.elapsed)}`;
+        if (data.eta != null && data.eta > 0) etaText += ` | Осталось: ~${formatTime(data.eta)}`;
+        progressEta.textContent = etaText;
+
+        setTimeout(poll, 300);
+      } else if (data.status === 'done') {
+        progressBar.style.width = '100%';
+        progressPercent.textContent = '100%';
+        progressText.textContent = 'Готово!';
+        progressPhase.textContent = '';
+        progressEta.textContent = '';
+        currentTaskId = null;
+        setTimeout(() => {
+          document.getElementById('progress').classList.remove('active');
+          if (isVideo) showVideoResults(data.result);
+          else showResults(data.result);
+          runBtn.disabled = false;
+        }, 400);
+      } else if (data.status === 'cancelled') {
+        document.getElementById('progress').classList.remove('active');
+        currentTaskId = null;
+        showToast('Атака отменена', 'info');
+        runBtn.disabled = false;
+      } else if (data.status === 'error') {
+        document.getElementById('progress').classList.remove('active');
+        currentTaskId = null;
+        showToast('Ошибка: ' + (data.error || 'Неизвестная ошибка'), 'error', 6000);
+        runBtn.disabled = false;
+      }
+    } catch (err) {
+      setTimeout(poll, 1000);
+    }
+  };
+
+  poll();
+}
+
+// ── Cancel button ──
+document.getElementById('cancel-btn').addEventListener('click', async () => {
+  if (!currentTaskId) return;
+  try {
+    await fetch(`/cancel/${currentTaskId}`, { method: 'POST' });
+    showToast('Отмена запрошена...', 'info');
+  } catch (e) {}
+});
+
+// ── Run attack ──
+runBtn.addEventListener('click', async () => {
+  const isVideo = activeTab === 'video';
+
+  if (isVideo && (!selectedTarget || !videoFile)) return;
+  if (!isVideo && (!selectedTarget || !sourceFile)) return;
+
+  runBtn.disabled = true;
+
+  document.getElementById('progress-bar').style.width = '0%';
+  document.getElementById('progress-percent').textContent = '0%';
+  document.getElementById('progress-text').textContent = 'Запуск...';
+  document.getElementById('progress-phase').textContent = '';
+  document.getElementById('progress-eta').textContent = '';
+  document.getElementById('progress').classList.add('active');
+  document.getElementById('results').classList.remove('active');
+  document.getElementById('video-results').classList.remove('active');
+
+  const formData = new FormData();
+  formData.append('target_class', selectedTarget);
+
+  let url;
+  if (isVideo) {
+    url = '/transform_video';
+    formData.append('source_video', videoFile);
+    formData.append('video_mode', selectedVideoMode);
+    formData.append('epsilon', document.getElementById('video-epsilon').value);
+    formData.append('steps', document.getElementById('video-steps').value);
+    formData.append('robust', document.getElementById('robust-video').checked ? 'true' : 'false');
+    formData.append('celebrity', document.getElementById('celebrity-video').checked ? 'true' : 'false');
+    formData.append('ocr_protect', document.getElementById('ocr-video').checked ? 'true' : 'false');
+    formData.append('flicker', document.getElementById('flicker-slider').value);
+  } else {
+    url = '/transform';
+    formData.append('source_image', sourceFile);
+    formData.append('method', document.getElementById('method').value);
+    formData.append('epsilon', document.getElementById('epsilon').value);
+    formData.append('steps', document.getElementById('steps').value);
+    formData.append('robust', document.getElementById('robust-img').checked ? 'true' : 'false');
+    formData.append('celebrity', document.getElementById('celebrity-img').checked ? 'true' : 'false');
+    formData.append('ocr_protect', document.getElementById('ocr-img').checked ? 'true' : 'false');
+  }
+
+  try {
+    const resp = await fetch(url, { method: 'POST', body: formData });
+    const data = await resp.json();
+
+    if (data.error) {
+      document.getElementById('progress').classList.remove('active');
+      showToast(data.error, 'error', 5000);
+      runBtn.disabled = false;
+      return;
+    }
+
+    pollProgress(data.task_id, isVideo);
+
+  } catch (err) {
+    document.getElementById('progress').classList.remove('active');
+    showToast('Ошибка соединения: ' + err.message, 'error');
+    runBtn.disabled = false;
+  }
+});
+
+// ── Show device badge on load ──
+(async () => {
+  try {
+    const resp = await fetch('/device');
+    const data = await resp.json();
+    const badge = document.getElementById('device-badge');
+    const dev = data.device || 'cpu';
+    const isGpu = dev !== 'cpu';
+    const label = isGpu ? dev.toUpperCase() + ' (GPU)' : 'CPU (GPU не обнаружен)';
+    badge.innerHTML = `<span class="${isGpu ? 'gpu' : 'cpu'}">${label}</span>`;
+    // Show celebrity mode checkboxes if face support available
+    if (data.face_support) {
+      document.getElementById('celebrity-img-wrap').style.display = 'flex';
+      document.getElementById('celebrity-video-wrap').style.display = 'flex';
+    }
+    // Show OCR protection checkboxes if easyocr available
+    if (data.ocr_support) {
+      document.getElementById('ocr-img-wrap').style.display = 'flex';
+      document.getElementById('ocr-video-wrap').style.display = 'flex';
+    }
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>
